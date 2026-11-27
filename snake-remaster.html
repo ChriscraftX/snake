@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0a0d0b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snake">
+<meta name="application-name" content="Snake">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<title>Snake · Remaster</title>
+<style>
+  :root {
+    --bg-0: #080a0b;
+    --bg-1: #161b1a;
+    --glass: #171c1b;
+    --line: #2a3230;
+    --moss: #9fd18a;
+    --bone: #e9e2d4;
+    --muted: #7f8a83;
+    --amber: #c9a24a;
+    --blood: #d8455a;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body { height: 100%; }
+  html { overscroll-behavior: none; }
+
+  body {
+    height: 100dvh;
+    margin: 0;
+    padding:
+      calc(10px + env(safe-area-inset-top))
+      calc(10px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse at 50% -10%, #1d2421 0%, transparent 60%),
+      radial-gradient(circle at 50% 110%, #121715 0%, transparent 55%),
+      var(--bg-0);
+    color: var(--bone);
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  .wrap {
+    width: min(430px, 100%);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hud {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 4px;
+  }
+
+  .hud .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .hud .stat.right { align-items: flex-end; }
+
+  .hud .label {
+    font-size: 9px;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .hud .value {
+    font-size: 21px;
+    line-height: 1;
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--moss);
+    transition: transform .18s cubic-bezier(.2, 1.6, .4, 1), color .18s;
+    transform-origin: left bottom;
+  }
+
+  .hud .value.best {
+    color: var(--bone);
+    transform-origin: right bottom;
+  }
+
+  .hud .value.pop { transform: scale(1.28); }
+
+  .main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .board {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  canvas {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 16px;
+    touch-action: none;
+    box-shadow:
+      0 0 0 1px rgba(233, 226, 212, .07),
+      0 2px 4px rgba(0, 0, 0, .5),
+      0 22px 50px -18px rgba(0, 0, 0, .95),
+      inset 0 0 70px rgba(0, 0, 0, .5);
+  }
+
+  canvas.shake { animation: shake .36s cubic-bezier(.36, .07, .19, .97); }
+
+  @keyframes shake {
+    10%, 90% { transform: translate(-1px, 1px); }
+    20%, 80% { transform: translate(2px, -1px); }
+    30%, 50%, 70% { transform: translate(-3px, 1px); }
+    40%, 60% { transform: translate(3px, -1px); }
+  }
+
+  .hint {
+    flex: 0 0 auto;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+
+  .touch-hint { display: none; }
+
+  [hidden] { display: none !important; }
+
+  .foot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .foot.has-install .touch-hint { display: none !important; }
+
+  kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: #1b211f;
+    color: var(--bone);
+    font-size: 9.5px;
+    font-family: inherit;
+  }
+
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(159, 209, 138, .3);
+    background: linear-gradient(#1d2620, #151b17);
+    color: var(--moss);
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: .08em;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .install:active { transform: scale(.97); }
+
+  .ios-tip { max-width: 330px; }
+  .ios-tip b { color: var(--bone); font-weight: 600; }
+
+  /* --- D-pad táctil ------------------------------------------------------- */
+  .dpad {
+    flex: 0 0 auto;
+    display: none;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    grid-template-areas:
+      ".    up    ."
+      "left pause right"
+      ".    down  .";
+    gap: 9px;
+    width: 100%;
+    max-width: 222px;
+    margin: 0 auto;
+    touch-action: none;
+  }
+
+  .dpad button {
+    grid-area: var(--area);
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / 1;
+    min-height: 54px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid #333c38;
+    background:
+      radial-gradient(circle at 35% 25%, rgba(255, 255, 255, .09), transparent 55%),
+      linear-gradient(#242c29, #161b1a);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .08),
+      inset 0 -2px 6px rgba(0, 0, 0, .5),
+      0 4px 10px rgba(0, 0, 0, .45);
+    color: var(--bone);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform .07s, filter .07s;
+  }
+
+  .dpad button:active,
+  .dpad button.pressed {
+    transform: scale(.94);
+    filter: brightness(1.35);
+    border-color: rgba(159, 209, 138, .5);
+  }
+
+  .dpad [data-act="pause"] {
+    font-size: 14px;
+    color: var(--moss);
+    border-color: rgba(159, 209, 138, .35);
+    background:
+      radial-gradient(circle at 35% 25%, rgba(159, 209, 138, .18), transparent 60%),
+      linear-gradient(#20302a, #131a17);
+  }
+
+  .dpad .up    { --area: up; }
+  .dpad .left  { --area: left; }
+  .dpad .pause { --area: pause; }
+  .dpad .right { --area: right; }
+  .dpad .down  { --area: down; }
+
+  @media (pointer: coarse) {
+    .dpad { display: grid; }
+    .kbd-hint { display: none; }
+    .touch-hint { display: block; }
+  }
+
+  html.touch .dpad { display: grid; }
+  html.touch .kbd-hint { display: none; }
+  html.touch .touch-hint { display: block; }
+
+  /* --- Escritorio con espacio de sobra ----------------------------------- */
+  @media (hover: hover) and (pointer: fine) and (min-height: 640px) {
+    .wrap { height: auto; max-height: 100%; }
+    .board { flex: 0 1 auto; }
+  }
+
+  /* --- Pantallas bajas / móvil en horizontal ------------------------------ */
+  @media (max-height: 580px) {
+    .hint { display: none; }
+    .wrap { width: min(780px, 100%); gap: 8px; }
+    .main {
+      flex-direction: row;
+      align-items: stretch;
+      justify-content: center;
+      gap: 16px;
+    }
+    .board { flex: 1 1 auto; }
+    .dpad {
+      flex: 0 0 auto;
+      width: auto;
+      height: min(100%, 236px);
+      max-width: none;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+      align-self: center;
+    }
+    .dpad button { min-height: 0; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="hud">
+    <div class="stat">
+      <span class="label">Puntos</span>
+      <span class="value" id="score">0</span>
+    </div>
+    <div class="stat right">
+      <span class="label">Récord</span>
+      <span class="value best" id="best">0</span>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="board">
+      <canvas id="game" width="400" height="400"></canvas>
+    </div>
+
+    <div class="dpad" id="dpad">
+      <button class="up"    data-dir="up"    aria-label="Arriba">▲</button>
+      <button class="left"  data-dir="left"  aria-label="Izquierda">◀</button>
+      <button class="pause" data-act="pause" aria-label="Iniciar o pausar">▶</button>
+      <button class="right" data-dir="right" aria-label="Derecha">▶</button>
+      <button class="down"  data-dir="down"  aria-label="Abajo">▼</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="hint kbd-hint">
+      <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> para mover<br>
+      <kbd>Espacio</kbd> iniciar / pausar &nbsp;·&nbsp; <kbd>R</kbd> reiniciar
+    </div>
+    <div class="hint touch-hint">Desliza sobre el tablero o usa los botones</div>
+    <button id="install" class="install" type="button" hidden>⤓ Instalar app</button>
+    <div id="ios-tip" class="hint ios-tip" hidden>
+      Para instalarla: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // --- Constantes del juego ------------------------------------------------
+  const COLS = 20;
+  const ROWS = 20;
+  const CELL = 20;
+  const W = COLS * CELL;
+  const H = ROWS * CELL;
+
+  const START_TICK = 132;
+  const MIN_TICK = 72;
+  const SPEED_STEP = 8;   // puntos para acelerar
+  const SPEED_DELTA = 5;  // ms por acelerón
+  const MAX_R = CELL * 0.43;
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.getElementById("score");
+  const bestEl = document.getElementById("best");
+  const dpad = document.getElementById("dpad");
+  const pauseBtn = dpad.querySelector('[data-act="pause"]');
+
+  // --- Estado --------------------------------------------------------------
+  let snake, dir, turnQueue, food, score, tickMs, acc, state;
+  let particles = [];
+  let flash = 0;
+  let tongueClock = 0;
+
+  let best = Number(localStorage.getItem("snake.best") || 0) || 0;
+
+  // --- Escalado ------------------------------------------------------------
+  const view = { scale: 1, ox: 0, oy: 0 };
+  let ground = null;
+  let groundW = 0;
+  let groundH = 0;
+
+  function fitCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const cw = Math.max(1, Math.round(rect.width * dpr));
+    const ch = Math.max(1, Math.round(rect.height * dpr));
+    const changed = canvas.width !== cw || canvas.height !== ch;
+
+    if (changed) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    const s = Math.min(cw / W, ch / H);
+    view.scale = s;
+    view.ox = (cw - W * s) / 2;
+    view.oy = (ch - H * s) / 2;
+
+    if (changed || !ground || groundW !== cw || groundH !== ch) {
+      ground = buildGround(cw, ch);
+      groundW = cw;
+      groundH = ch;
+    }
+  }
+
+  // --- Suelo procedural ----------------------------------------------------
+  function mulberry32(a) {
+    return () => {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildGround(cw, ch) {
+    const cv = document.createElement("canvas");
+    cv.width = cw;
+    cv.height = ch;
+    const g = cv.getContext("2d");
+    const s = Math.min(cw / W, ch / H);
+    const ox = (cw - W * s) / 2;
+    const oy = (ch - H * s) / 2;
+
+    g.fillStyle = "#080a0b";
+    g.fillRect(0, 0, cw, ch);
+
+    g.save();
+    g.translate(ox, oy);
+    g.scale(s, s);
+
+    // base: piedra oscura con leve gradiente
+    const base = g.createLinearGradient(0, 0, W * 0.4, H);
+    base.addColorStop(0, "#1d2321");
+    base.addColorStop(0.55, "#171d1b");
+    base.addColorStop(1, "#111615");
+    g.fillStyle = base;
+    g.fillRect(0, 0, W, H);
+
+    const rnd = mulberry32(0x5eed);
+
+    // manchas grandes difusas (moho / desgaste)
+    for (let i = 0; i < 26; i++) {
+      const x = rnd() * W;
+      const y = rnd() * H;
+      const r = 18 + rnd() * 70;
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      const dark = rnd() > 0.45;
+      grd.addColorStop(0, dark ? "rgba(0,0,0,.20)" : "rgba(120,150,120,.05)");
+      grd.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grd;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // grano fino
+    for (let i = 0; i < 5200; i++) {
+      const x = rnd() * W;
+      const y = rnd() * H;
+      const r = 0.25 + rnd() * 1.1;
+      g.fillStyle = rnd() > 0.45
+        ? "rgba(210,230,210," + (0.012 + rnd() * 0.05) + ")"
+        : "rgba(0,0,0," + (0.05 + rnd() * 0.16) + ")";
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // grietas tenues
+    g.strokeStyle = "rgba(0,0,0,.22)";
+    g.lineWidth = 0.5;
+    for (let i = 0; i < 14; i++) {
+      let x = rnd() * W;
+      let y = rnd() * H;
+      g.beginPath();
+      g.moveTo(x, y);
+      const segs = 3 + Math.floor(rnd() * 4);
+      for (let k = 0; k < segs; k++) {
+        x += (rnd() - 0.5) * 46;
+        y += (rnd() - 0.5) * 46;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+
+    // juntas de las celdas (grabadas, muy sutiles)
+    for (let i = 1; i < COLS; i++) {
+      const p = i * CELL;
+      g.strokeStyle = "rgba(0,0,0,.20)";
+      g.lineWidth = 0.6;
+      g.beginPath(); g.moveTo(p, 0); g.lineTo(p, H); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.022)";
+      g.beginPath(); g.moveTo(p + 0.6, 0); g.lineTo(p + 0.6, H); g.stroke();
+    }
+    for (let i = 1; i < ROWS; i++) {
+      const p = i * CELL;
+      g.strokeStyle = "rgba(0,0,0,.20)";
+      g.beginPath(); g.moveTo(0, p); g.lineTo(W, p); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.022)";
+      g.beginPath(); g.moveTo(0, p + 0.6); g.lineTo(W, p + 0.6); g.stroke();
+    }
+
+    // luz ambiental desde arriba
+    const lamp = g.createRadialGradient(W * 0.42, -H * 0.12, 0, W * 0.42, -H * 0.12, H * 1.05);
+    lamp.addColorStop(0, "rgba(255,240,205,.10)");
+    lamp.addColorStop(0.55, "rgba(255,240,205,.03)");
+    lamp.addColorStop(1, "rgba(255,240,205,0)");
+    g.fillStyle = lamp;
+    g.fillRect(0, 0, W, H);
+
+    // viñeta
+    const vig = g.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.86);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,.42)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+
+    // marco interior
+    g.strokeStyle = "rgba(233,226,212,.07)";
+    g.lineWidth = 0.8;
+    g.strokeRect(0.4, 0.4, W - 0.8, H - 0.8);
+
+    g.restore();
+    return cv;
+  }
+
+  // --- Utilidades ----------------------------------------------------------
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const smoothstep = (a, b, x) => {
+    const t = clamp01((x - a) / (b - a || 1));
+    return t * t * (3 - 2 * t);
+  };
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function buzz(pattern) {
+    try {
+      if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
+  // --- Partida -------------------------------------------------------------
+  function reset() {
+    snake = [
+      { x: 9, y: 10 },
+      { x: 8, y: 10 },
+      { x: 7, y: 10 },
+    ];
+    dir = { x: 1, y: 0 };
+    turnQueue = [];
+    score = 0;
+    tickMs = START_TICK;
+    acc = 0;
+    particles = [];
+    flash = 0;
+    state = "ready";
+    placeFood();
+    updateHud();
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    bestEl.textContent = best;
+  }
+
+  function freeCells() {
+    const taken = new Set(snake.map((s) => s.x + ":" + s.y));
+    const free = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (!taken.has(x + ":" + y)) free.push({ x, y });
+      }
+    }
+    return free;
+  }
+
+  function placeFood() {
+    const free = freeCells();
+    if (!free.length) return;
+    food = free[Math.floor(Math.random() * free.length)];
+  }
+
+  function enqueueTurn(nx, ny) {
+    const lastDir = turnQueue.length ? turnQueue[turnQueue.length - 1] : dir;
+    if (nx === -lastDir.x && ny === -lastDir.y) return;
+    if (nx === lastDir.x && ny === lastDir.y) return;
+    if (turnQueue.length >= 2) return;
+    turnQueue.push({ x: nx, y: ny });
+  }
+
+  function step() {
+    if (turnQueue.length) dir = turnQueue.shift();
+
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+      return gameOver();
+    }
+
+    const eating = head.x === food.x && head.y === food.y;
+    const body = eating ? snake : snake.slice(0, -1);
+    if (body.some((s) => s.x === head.x && s.y === head.y)) {
+      return gameOver();
+    }
+
+    snake.unshift(head);
+
+    if (eating) {
+      score += 10;
+      if (score % SPEED_STEP === 0) {
+        tickMs = Math.max(MIN_TICK, tickMs - SPEED_DELTA);
+      }
+      spawnParticles((head.x + 0.5) * CELL, (head.y + 0.5) * CELL);
+      pulseScore();
+      if (snake.length === COLS * ROWS) return win();
+      placeFood();
+      updateHud();
+      buzz(12);
+    } else {
+      snake.pop();
+    }
+  }
+
+  function saveBest() {
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem("snake.best", String(best)); } catch (_) {}
+      updateHud();
+    }
+  }
+
+  function gameOver() {
+    state = "over";
+    acc = 0;
+    saveBest();
+    flash = 1;
+    canvas.classList.remove("shake");
+    void canvas.offsetWidth;
+    canvas.classList.add("shake");
+    buzz([40, 50, 90]);
+  }
+
+  function win() {
+    state = "won";
+    acc = 0;
+    saveBest();
+    buzz([30, 60, 30]);
+  }
+
+  function pulseScore() {
+    scoreEl.classList.add("pop");
+    setTimeout(() => scoreEl.classList.remove("pop"), 220);
+  }
+
+  function spawnParticles(x, y) {
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 12 + Math.random() * 26;      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 6,
+        life: 0,
+        max: 380 + Math.random() * 260,
+        r: 0.7 + Math.random() * 1.1,
+        hue: Math.random() > 0.35 ? "#d8455a" : "#e8b46a",
+      });
+    }
+  }
+
+  // --- Trazado del cuerpo --------------------------------------------------
+  const LIGHT = { x: -0.62, y: -0.78 };
+
+  function bodyPoints(t) {
+    const pts = [];
+    const push = (x, y) => {
+      const p = pts[pts.length - 1];
+      if (!p || Math.hypot(x - p.x, y - p.y) > 0.02) pts.push({ x, y });
+    };
+
+    // Las celdas del juego se convierten a píxeles del mundo
+    const head = snake[0];
+    push(
+      (head.x + 0.5 + dir.x * t) * CELL,
+      (head.y + 0.5 + dir.y * t) * CELL
+    );
+    for (let i = 0; i < snake.length - 1; i++) {
+      push((snake[i].x + 0.5) * CELL, (snake[i].y + 0.5) * CELL);
+    }
+
+    const last = snake[snake.length - 1];
+    const prev = snake[snake.length - 2];
+    const nx = head.x + dir.x;
+    const ny = head.y + dir.y;
+    const willGrow = food && nx === food.x && ny === food.y;
+    const k = willGrow ? 0 : t;
+    push(
+      (last.x + 0.5 + (prev.x - last.x) * k) * CELL,
+      (last.y + 0.5 + (prev.y - last.y) * k) * CELL
+    );
+
+    return pts;
+  }
+
+  function spline(pts, perSeg) {
+    if (pts.length < 2) return pts.slice();
+    const p = [pts[0], ...pts, pts[pts.length - 1]];
+    const out = [];
+    for (let i = 1; i < p.length - 2; i++) {
+      const p0 = p[i - 1], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2];
+      for (let j = 0; j < perSeg; j++) {
+        const u = j / perSeg;
+        const u2 = u * u, u3 = u2 * u;
+        const f0 = -0.5 * u3 + u2 - 0.5 * u;
+        const f1 = 1.5 * u3 - 2.5 * u2 + 1;
+        const f2 = -1.5 * u3 + 2 * u2 + 0.5 * u;
+        const f3 = 0.5 * u3 - 0.5 * u2;
+        out.push({
+          x: p0.x * f0 + p1.x * f1 + p2.x * f2 + p3.x * f3,
+          y: p0.y * f0 + p1.y * f1 + p2.y * f2 + p3.y * f3,
+        });
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+
+  function radiusAt(u) {
+    const neck = 0.78 + 0.22 * smoothstep(0, 0.14, u);
+    const tail = 1 - 0.9 * Math.pow(u, 2.2);
+    return MAX_R * neck * Math.max(0.08, tail);
+  }
+
+  function prepareBody(t, time) {
+    const raw = bodyPoints(t);
+    const perSeg = Math.max(3, Math.min(9, Math.floor(230 / Math.max(1, raw.length - 1))));
+    let pts = spline(raw, perSeg);
+
+    if (pts.length < 3) return null;
+
+    // suavizado: redondea las esquinas de 90° para que el cuerpo fluya
+    for (let pass = 0; pass < 3; pass++) {
+      const next = new Array(pts.length);
+      next[0] = pts[0];
+      next[pts.length - 1] = pts[pts.length - 1];
+      for (let i = 1; i < pts.length - 1; i++) {
+        next[i] = {
+          x: (pts[i - 1].x + pts[i].x * 2 + pts[i + 1].x) / 4,
+          y: (pts[i - 1].y + pts[i].y * 2 + pts[i + 1].y) / 4,
+        };
+      }
+      pts = next;
+    }
+
+    // ondas laterales (serpenteo)
+    const phase = time * 0.0042;
+    const amp = 1.05;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b.x - a.x, ty = b.y - a.y;
+      const l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      const nx = -ty, ny = tx;
+      const u = i / (pts.length - 1);
+      const w = amp * smoothstep(0, 0.24, u) * (0.4 + 0.6 * u);
+      const off = Math.sin(u * 19 - phase) * w;
+      pts[i] = { x: pts[i].x + nx * off, y: pts[i].y + ny * off };
+    }
+
+    // tangentes, normales y longitud acumulada
+    let total = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b.x - a.x, ty = b.y - a.y;
+      const l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      pts[i].tx = tx;
+      pts[i].ty = ty;
+      pts[i].nx = -ty;
+      pts[i].ny = tx;
+      if (i) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      pts[i].s = total;
+    }
+
+    const len = total || 1;
+    for (let i = 0; i < pts.length; i++) {
+      const u = pts[i].s / len;
+      pts[i].u = u;
+      pts[i].r = radiusAt(u);
+    }
+
+    return { pts, len, perSeg };
+  }
+
+  function tubePath(pts, factor, shift) {
+    const n = pts.length;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      const r = p.r * factor;
+      const d = p.nx * LIGHT.x + p.ny * LIGHT.y;
+      const sh = d * shift * p.r;
+      const x = p.x + p.nx * (r + sh);
+      const y = p.y + p.ny * (r + sh);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      const p = pts[i];
+      const r = p.r * factor;
+      const d = p.nx * LIGHT.x + p.ny * LIGHT.y;
+      const sh = d * shift * p.r;
+      ctx.lineTo(p.x - p.nx * (r - sh), p.y - p.ny * (r - sh));
+    }
+    ctx.closePath();
+  }
+
+  // --- Dibujo de la serpiente ---------------------------------------------
+  function drawSnake(time) {
+    const t = state === "playing" ? clamp01(acc / tickMs) : 0;
+    const body = prepareBody(t, time);
+    if (!body) return;
+    const pts = body.pts;
+
+    // sombra de contacto (varias pasadas, sin blur)
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.translate(1.6 + i * 1.4, 2.4 + i * 2.1);
+      ctx.fillStyle = "rgba(0,0,0," + (0.24 - i * 0.06) + ")";
+      tubePath(pts, 1.05 + i * 0.14, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // cuerpo por capas (tubo iluminado)
+    const layers = [
+      { f: 1.00, sh: 0.00, c: "#20291b" },
+      { f: 0.92, sh: 0.28, c: "#37502c" },
+      { f: 0.70, sh: 0.46, c: "#4e6d3d" },
+      { f: 0.40, sh: 0.62, c: "#6d8f52" },
+    ];
+    for (const L of layers) {
+      ctx.fillStyle = L.c;
+      tubePath(pts, L.f, L.sh);
+      ctx.fill();
+    }
+
+    // patrón dorsal: una marca por segmento, anclada al cuerpo (no "nada")
+    ctx.save();
+    tubePath(pts, 1, 0);
+    ctx.clip();
+
+    for (let i = 1; i < snake.length - 1; i++) {
+      const idx = Math.min((i + 1) * body.perSeg, pts.length - 1);
+      const p = pts[idx];
+      if (!p) continue;
+
+      const ang = Math.atan2(p.ty, p.tx);
+      const big = i % 3 !== 0;
+      const rx = (big ? 6.0 : 4.0) + Math.sin(i * 1.7) * 0.5;
+      const ry = p.r * (big ? 0.95 : 0.72);
+      const jitter = Math.sin(i * 2.3) * 1.6;
+
+      ctx.save();
+      ctx.translate(p.x + p.tx * jitter, p.y + p.ty * jitter);
+      ctx.rotate(ang);
+
+      ctx.fillStyle = "rgba(20,32,14,.38)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(146,180,116,.10)";
+      ctx.beginPath();
+      ctx.ellipse(-0.5, -p.r * 0.16, rx * 0.44, ry * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // manchas laterales secundarias
+      if (i % 2 === 0) {
+        ctx.fillStyle = "rgba(16,26,12,.30)";
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.2, p.r * 0.52, rx * 0.34, p.r * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // textura de escamas: arcos transversales tenues
+    ctx.strokeStyle = "rgba(8,16,6,.13)";
+    ctx.lineWidth = 0.55;
+    for (let i = 2; i < pts.length - 1; i += 3) {
+      const p = pts[i];
+      const half = p.r * 0.94;
+      ctx.beginPath();
+      ctx.moveTo(p.x + p.nx * half, p.y + p.ny * half);
+      ctx.quadraticCurveTo(
+        p.x - p.tx * 1.7, p.y - p.ty * 1.7,
+        p.x - p.nx * half, p.y - p.ny * half
+      );
+      ctx.stroke();
+    }
+
+    // luz que roza el lomo
+    ctx.strokeStyle = "rgba(190,220,160,.09)";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const d = p.nx * LIGHT.x + p.ny * LIGHT.y;
+      const off = p.r * 0.2 * d;
+      const x = p.x + p.nx * off;
+      const y = p.y + p.ny * off;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // línea de brillo húmedo en el lomo
+    ctx.strokeStyle = "rgba(215,245,190,.22)";
+    ctx.lineWidth = 0.8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const d = p.nx * LIGHT.x + p.ny * LIGHT.y;
+      const off = p.r * 0.46 * d;
+      const x = p.x + p.nx * off;
+      const y = p.y + p.ny * off;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // suavizado del borde inferior
+    ctx.strokeStyle = "rgba(8,12,6,.35)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const d = p.nx * LIGHT.x + p.ny * LIGHT.y;
+      const off = -p.r * 0.55 * d;
+      const x = p.x + p.nx * off;
+      const y = p.y + p.ny * off;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.restore();
+
+    drawHead(pts[0], time);
+
+    // cola: punta redondeada
+    const tail = pts[pts.length - 1];
+    ctx.fillStyle = "#33492a";
+    ctx.beginPath();
+    ctx.ellipse(tail.x, tail.y, tail.r * 0.9 + 0.6, tail.r * 0.9 + 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawHead(h, time) {
+    const ang = Math.atan2(h.ty, h.tx);
+    const fwd = 3.0;
+
+    // sombra
+    ctx.save();
+    ctx.translate(h.x + fwd + 2.2, h.y + 3.2);
+    ctx.rotate(ang);
+    ctx.fillStyle = "rgba(0,0,0,.30)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13, 10.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(h.x + h.tx * fwd, h.y + h.ty * fwd);
+    ctx.rotate(ang);
+
+    // silueta: cráneo + hocico (unión de dos elipses)
+    const headPath = () => {
+      ctx.beginPath();
+      ctx.ellipse(-1.6, 0, 8.4, 9.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(4.4, 0, 7.4, 6.7, 0, 0, Math.PI * 2);
+    };
+
+    ctx.save();
+    ctx.scale(1.055, 1.075);
+    ctx.fillStyle = "rgba(9,14,7,.6)";
+    headPath();
+    ctx.fill();
+    ctx.restore();
+
+    const g = ctx.createLinearGradient(0, -9.5, 2.5, 9.5);
+    g.addColorStop(0, "#8fb06c");
+    g.addColorStop(0.38, "#63864a");
+    g.addColorStop(1, "#2b3d24");
+    ctx.fillStyle = g;
+    headPath();
+    ctx.fill();
+
+    // placas cefálicas
+    ctx.fillStyle = "rgba(22,34,17,.20)";
+    ctx.beginPath();
+    ctx.ellipse(-1.2, 0, 6.6, 5.0, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(170,200,140,.10)";
+    ctx.beginPath();
+    ctx.ellipse(4.6, -1.2, 4.6, 3.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ojos
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(3.9, side * 5.6);
+
+      ctx.fillStyle = "rgba(8,12,6,.72)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.3, 2.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = side < 0 ? "#dcb75f" : "#c9a24a";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 2.4, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0a0d07";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 0.8, 1.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      ctx.beginPath();
+      ctx.arc(-0.75, -0.7, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // fosas nasales
+    ctx.fillStyle = "rgba(10,14,8,.75)";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(9.5, side * 2.2, 0.75, 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // lengua bífida (aparece a ratos)
+    const cycle = time % 3200;
+    if (state === "playing" && cycle < 460) {
+      const out = Math.sin((cycle / 460) * Math.PI);
+      const len = 12 * out;
+      const wob = Math.sin(time / 55) * 0.9 * out;
+      ctx.strokeStyle = "#cf5568";
+      ctx.lineWidth = 1.05;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(11.4, 0);
+      ctx.quadraticCurveTo(11.4 + len * 0.6, wob, 11.4 + len, wob * 0.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(11.4 + len, wob * 0.4);
+      ctx.lineTo(11.4 + len + 2.3, wob * 0.4 - 2.2);
+      ctx.moveTo(11.4 + len, wob * 0.4);
+      ctx.lineTo(11.4 + len + 2.3, wob * 0.4 + 2.2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // --- Manzana -------------------------------------------------------------
+  function drawFood(time) {
+    if (!food) return;
+    const cx = food.x * CELL + CELL / 2;
+    const cy = food.y * CELL + CELL / 2;
+    const bob = Math.sin(time / 900) * 0.25;
+    const r = 7.4;
+
+    // sombra de contacto
+    ctx.fillStyle = "rgba(0,0,0,.34)";
+    ctx.beginPath();
+    ctx.ellipse(cx + 1.4, cy + 3.6, r * 1.02, r * 0.52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.18)";
+    ctx.beginPath();
+    ctx.ellipse(cx + 1.8, cy + 5.2, r * 1.3, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // halo cálido muy tenue
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.4);
+    halo.addColorStop(0, "rgba(216,69,90,.16)");
+    halo.addColorStop(1, "rgba(216,69,90,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(cx, cy + bob);
+
+    // cuerpo de la manzana
+    const g = ctx.createRadialGradient(-2.4, -3.2, 0.6, 0, 0, r * 1.28);
+    g.addColorStop(0, "#ff9a8a");
+    g.addColorStop(0.28, "#e8485c");
+    g.addColorStop(0.72, "#b8203a");
+    g.addColorStop(1, "#7d1026");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.96, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // hendidura superior
+    ctx.fillStyle = "rgba(90,10,25,.45)";
+    ctx.beginPath();
+    ctx.ellipse(0.2, -r * 0.72, r * 0.34, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // reflejo especular
+    ctx.fillStyle = "rgba(255,235,225,.5)";
+    ctx.beginPath();
+    ctx.ellipse(-2.4, -3.4, 2.1, 3.0, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.beginPath();
+    ctx.ellipse(-2.7, -4.0, 0.9, 1.3, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // rabillo
+    ctx.strokeStyle = "#6b4a2a";
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0.2, -r * 0.78);
+    ctx.quadraticCurveTo(0.8, -r * 1.32, 1.9, -r * 1.52);
+    ctx.stroke();
+
+    // hoja, unida a la punta del rabillo
+    ctx.save();
+    ctx.translate(1.9, -r * 1.52);
+    ctx.rotate(-0.45);
+    ctx.fillStyle = "#628f3f";
+    ctx.beginPath();
+    ctx.ellipse(3.2, 0, 3.6, 1.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(190,220,160,.20)";
+    ctx.beginPath();
+    ctx.ellipse(2.6, -0.4, 2.2, 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(30,50,20,.5)";
+    ctx.lineWidth = 0.45;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(3.4, 0.5, 6.6, 0.1);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // --- Partículas ----------------------------------------------------------
+  function drawParticles(dt) {
+    if (!particles.length) return;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.max) { particles.splice(i, 1); continue; }
+      const k = p.life / p.max;
+      p.x += p.vx * (dt / 1000);
+      p.y += p.vy * (dt / 1000);
+      p.vy += 55 * (dt / 1000);
+      p.vx *= 0.985;
+
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = p.hue;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // --- Interfaz de pausa / fin --------------------------------------------
+  function drawOverlay() {
+    if (state === "playing") return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(5,8,7,.62)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const cx = W / 2;
+    let cy = H / 2 - 26;
+
+    const title = {
+      ready: "SNAKE",
+      paused: "PAUSA",
+      over: "GAME OVER",
+      won: "¡GANASTE!",
+    }[state];
+
+    ctx.save();
+    ctx.shadowColor = state === "over" ? "rgba(216,69,90,.45)" : "rgba(159,209,138,.35)";
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = state === "over" ? "#f09aa6" : "#dff0d4";
+    ctx.font = "400 33px Georgia, 'Times New Roman', serif";
+    ctx.fillText(title, cx, cy);
+    ctx.restore();
+
+    // filete
+    cy += 26;
+    ctx.strokeStyle = "rgba(233,226,212,.16)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 34, cy);
+    ctx.lineTo(cx + 34, cy);
+    ctx.stroke();
+
+    cy += 24;
+    ctx.font = "13px ui-monospace, Menlo, Consolas, monospace";
+    ctx.fillStyle = "#d8d2c4";
+
+    if (state === "ready") {
+      ctx.fillText("Toca o pulsa ESPACIO", cx, cy);
+      cy += 22;
+      ctx.fillStyle = "#8d968f";
+      ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText("Come las manzanas", cx, cy);
+    } else if (state === "paused") {
+      ctx.fillText("Toca o pulsa ESPACIO", cx, cy);
+    } else if (state === "over") {
+      ctx.fillStyle = "#8d968f";
+      ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText("PUNTOS", cx, cy);
+      cy += 24;
+      ctx.fillStyle = "#dff0d4";
+      ctx.font = "400 28px Georgia, serif";
+      ctx.fillText(String(score), cx, cy);
+      cy += 26;
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(performance.now() / 330);
+      ctx.fillStyle = "#9fd18a";
+      ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText("Toca para reintentar", cx, cy);
+    } else if (state === "won") {
+      ctx.fillStyle = "#dff0d4";
+      ctx.font = "400 24px Georgia, serif";
+      ctx.fillText(String(score), cx, cy);
+      cy += 26;
+      ctx.fillStyle = "#9fd18a";
+      ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText("Toca para jugar otra vez", cx, cy);
+    }
+
+    ctx.restore();
+  }
+
+  // --- Bucle ---------------------------------------------------------------
+  let last = 0;
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+
+    if (!last) last = now;
+    let dt = now - last;
+    last = now;
+    if (dt > 250) dt = 250;
+
+    if (state === "playing") {
+      acc += dt;
+      while (acc >= tickMs && state === "playing") {
+        acc -= tickMs;
+        step();
+      }
+    }
+
+    if (flash > 0) flash = Math.max(0, flash - dt / 420);
+
+    draw(now, dt);
+  }
+
+  function draw(now, dt) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (ground) ctx.drawImage(ground, 0, 0);
+
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+
+    drawFood(now);
+    drawSnake(now);
+    drawParticles(dt);
+    drawOverlay();
+
+    if (flash > 0) {
+      ctx.fillStyle = "rgba(216,69,90," + flash * 0.16 + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    syncPauseButton();
+  }
+
+  // --- Control de la partida ----------------------------------------------
+  function begin() {
+    state = "playing";
+    last = 0;
+    acc = 0;
+  }
+
+  function startFresh() {
+    reset();
+    begin();
+  }
+
+  function pause() {
+    if (state === "playing") state = "paused";
+  }
+
+  function togglePlay() {
+    if (state === "playing") pause();
+    else if (state === "over" || state === "won") startFresh();
+    else begin();
+  }
+
+  function handleDir(nx, ny) {
+    if (state === "playing") enqueueTurn(nx, ny);
+    else if (state === "ready") { begin(); enqueueTurn(nx, ny); }
+  }
+
+  let pauseLabel = "";
+  function syncPauseButton() {
+    const label = state === "playing" ? "❚❚" : (state === "over" || state === "won" ? "↻" : "▶");
+    if (label !== pauseLabel) {
+      pauseLabel = label;
+      pauseBtn.textContent = label;
+      pauseBtn.setAttribute(
+        "aria-label",
+        state === "playing" ? "Pausar" : (state === "over" || state === "won" ? "Reiniciar" : "Iniciar")
+      );
+    }
+  }
+
+  // --- Teclado -------------------------------------------------------------
+  const KEYS = {
+    ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+    W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0],
+  };
+
+  window.addEventListener("keydown", (e) => {
+    const k = KEYS[e.key];
+    if (k) { e.preventDefault(); handleDir(k[0], k[1]); return; }
+
+    if (e.key === " " || e.code === "Space") { e.preventDefault(); togglePlay(); return; }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (state === "over" || state === "won" || state === "ready") startFresh();
+      return;
+    }
+    if (e.key === "r" || e.key === "R") { e.preventDefault(); startFresh(); return; }
+    if (e.key === "p" || e.key === "P" || e.key === "Escape") { e.preventDefault(); pause(); }
+  });
+
+  // --- Táctil --------------------------------------------------------------
+  const SWIPE_MIN = 22;
+  let touch = null;
+
+  canvas.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { touch = null; return; }
+    e.preventDefault();
+    const t = e.touches[0];
+    touch = { x: t.clientX, y: t.clientY, moved: false };
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", (e) => {
+    if (!touch || e.touches.length !== 1) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const dx = t.clientX - touch.x;
+    const dy = t.clientY - touch.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+    if (Math.abs(dx) > Math.abs(dy)) handleDir(dx > 0 ? 1 : -1, 0);
+    else handleDir(0, dy > 0 ? 1 : -1);
+    touch = { x: t.clientX, y: t.clientY, moved: true };
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", (e) => {
+    if (!touch) return;
+    e.preventDefault();
+    const tap = !touch.moved;
+    touch = null;
+    if (tap) togglePlay();
+  }, { passive: false });
+
+  canvas.addEventListener("touchcancel", () => { touch = null; });
+
+  // --- D-pad ---------------------------------------------------------------
+  const DPC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+  function clearPressed() {
+    dpad.querySelectorAll(".pressed").forEach((b) => b.classList.remove("pressed"));
+  }
+
+  dpad.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    e.preventDefault();
+    btn.classList.add("pressed");
+
+    if (btn.dataset.dir) {
+      buzz(6);
+      handleDir(...DPC[btn.dataset.dir]);
+    } else if (btn.dataset.act === "pause") {
+      togglePlay();
+    }
+  });
+  dpad.addEventListener("pointerup", clearPressed);
+  dpad.addEventListener("pointerleave", clearPressed);
+  dpad.addEventListener("pointercancel", clearPressed);
+
+  // --- Táctil: detección ---------------------------------------------------
+  const media = (q) => typeof window.matchMedia === "function" && window.matchMedia(q).matches;
+  const nav = typeof navigator !== "undefined" ? navigator : {};
+  const isTouch = media("(pointer: coarse)") || (nav.maxTouchPoints > 0 && !media("(hover: hover)"));
+  if (isTouch) document.documentElement.classList.add("touch");
+
+  // --- PWA ----------------------------------------------------------------
+  const installBtn = document.getElementById("install");
+  const iosTip = document.getElementById("ios-tip");
+  let deferredPrompt = null;
+
+  const isStandalone = (() => {
+    try {
+      return media("(display-mode: standalone)") || nav.standalone === true;
+    } catch (_) { return false; }
+  })();
+
+  function setInstallVisible(visible) {
+    if (!installBtn) return;
+    installBtn.hidden = !visible;
+    const foot = installBtn.parentElement;
+    if (foot) foot.classList.toggle("has-install", visible);
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    setInstallVisible(true);
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) { setInstallVisible(false); return; }
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch (_) {}
+      deferredPrompt = null;
+      setInstallVisible(false);
+    });
+  }
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    setInstallVisible(false);
+    if (iosTip) iosTip.hidden = true;
+  });
+
+  const isIOS =
+    /iPad|iPhone|iPod/.test(nav.userAgent || "") ||
+    (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
+
+  if (iosTip && isIOS && !isStandalone) {
+    iosTip.hidden = false;
+    const foot = iosTip.parentElement;
+    if (foot) foot.classList.add("has-install");
+  }
+
+  const canSW =
+    "serviceWorker" in nav &&
+    typeof location !== "undefined" &&
+    (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1");
+
+  if (canSW) {
+    window.addEventListener("load", () => {
+      nav.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  // --- Otras protecciones --------------------------------------------------
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+  window.addEventListener("blur", pause);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause();
+  });
+
+  window.addEventListener("resize", fitCanvas);
+  window.addEventListener("orientationchange", () => setTimeout(fitCanvas, 140));
+  if (window.ResizeObserver) new ResizeObserver(fitCanvas).observe(canvas);
+
+  // --- Arranque ------------------------------------------------------------
+  reset();
+  fitCanvas();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
