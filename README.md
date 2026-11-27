@@ -1,11 +1,21 @@
 # Snake
 
-Juego clásico de Snake en un único archivo HTML, sin dependencias ni build.
+Juego clásico de Snake en un único archivo HTML, sin dependencias ni build, instalable como aplicación (PWA).
 
 ## Jugar
 
 - **Online:** https://chriscraftx.github.io/snake/
 - **Local:** abre `snake.html` en el navegador.
+
+## Instalar como app
+
+Abre la web y usa la opción de instalar del navegador (o el botón **⤓ Instalar app** que aparece en la página):
+
+- **Android / Chrome / Edge:** menú `⋮` → *Instalar aplicación* (o el botón de la barra de direcciones).
+- **iPhone / iPad (Safari):** botón *Compartir* → *Añadir a pantalla de inicio*.
+- **Escritorio (Chrome / Edge / Brave):** icono de instalar en la barra de direcciones.
+
+Queda con su propio icono, se abre en ventana independiente (sin barra de direcciones) y funciona **sin conexión**.
 
 ## Controles
 
@@ -33,8 +43,13 @@ En móvil:
 - Bloquea el giro de 180° y encola los cambios de dirección.
 - Responsive: se adapta a móvil vertical y horizontal, con safe-area de iOS.
 - Vibración breve al comer en dispositivos que la soportan.
+- PWA: instalable y funciona offline mediante service worker.
 
 ## Estructura
 
 - `snake.html` — el juego completo (HTML + CSS + JS).
 - `index.html` — redirección al juego para que la raíz del sitio funcione en GitHub Pages.
+- `manifest.json` — datos de la app (nombre, iconos, modo ventana).
+- `sw.js` — service worker: cachea el juego para uso sin conexión.
+- `icons/` — iconos de la app (normal y maskable).
+- `apple-touch-icon.png` — icono para iOS.

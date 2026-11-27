@@ -3,10 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#0e1116">
+<meta name="theme-color" content="#090c11">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snake">
+<meta name="application-name" content="Snake">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png">
 <title>Snake</title>
 <style>
   :root {
@@ -121,6 +127,44 @@
   }
 
   .touch-hint { display: none; }
+
+  [hidden] { display: none !important; }
+
+  .foot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px solid #2b4034;
+    background: linear-gradient(#1b2a24, #151f1b);
+    color: var(--snake);
+    font-family: inherit;
+    font-size: 12px;
+    letter-spacing: .04em;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .install:active { transform: scale(.97); }
+
+  .ios-tip {
+    max-width: 320px;
+    color: var(--muted);
+  }
+
+  .ios-tip b { color: var(--text); font-weight: 600; }
+
+  /* Cuando se ofrece instalar, el aviso táctil deja su sitio al botón */
+  .foot.has-install .touch-hint { display: none !important; }
 
   kbd {
     display: inline-block;
@@ -253,11 +297,17 @@
     </div>
   </div>
 
-  <div class="hint kbd-hint">
-    <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> para mover<br>
-    <kbd>Espacio</kbd> iniciar / pausar &nbsp;·&nbsp; <kbd>R</kbd> reiniciar
+  <div class="foot">
+    <div class="hint kbd-hint">
+      <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> para mover<br>
+      <kbd>Espacio</kbd> iniciar / pausar &nbsp;·&nbsp; <kbd>R</kbd> reiniciar
+    </div>
+    <div class="hint touch-hint">Desliza sobre el tablero o usa los botones</div>
+    <button id="install" class="install" type="button" hidden>⤓ Instalar app</button>
+    <div id="ios-tip" class="hint ios-tip" hidden>
+      Para instalarla: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>
+    </div>
   </div>
-  <div class="hint touch-hint">Desliza sobre el tablero o usa los botones</div>
 </div>
 
 <script>
@@ -791,6 +841,78 @@
       !media("(hover: hover)"));
 
   if (isTouch) document.documentElement.classList.add("touch");
+
+  // --- PWA: instalación y funcionamiento sin conexión ----------------------
+  const nav = typeof navigator !== "undefined" ? navigator : {};
+  const installBtn = document.getElementById("install");
+  const iosTip = document.getElementById("ios-tip");
+  let deferredPrompt = null;
+
+  const isStandalone = (() => {
+    try {
+      return (
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        nav.standalone === true
+      );
+    } catch (_) {
+      return false;
+    }
+  })();
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    setInstallVisible(true);
+  });
+
+  function setInstallVisible(visible) {
+    if (!installBtn) return;
+    installBtn.hidden = !visible;
+    const foot = installBtn.parentElement;
+    if (foot) foot.classList.toggle("has-install", visible);
+  }
+
+  if (installBtn) {
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) {
+        setInstallVisible(false);
+        return;
+      }
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch (_) {}
+      deferredPrompt = null;
+      setInstallVisible(false);
+    });
+  }
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    setInstallVisible(false);
+    if (iosTip) iosTip.hidden = true;
+  });
+
+  const isIOS =
+    /iPad|iPhone|iPod/.test(nav.userAgent || "") ||
+    (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
+
+  if (iosTip && isIOS && !isStandalone) {
+    iosTip.hidden = false;
+    const foot = iosTip.parentElement;
+    if (foot) foot.classList.add("has-install");
+  }
+
+  const canRegisterSW =
+    "serviceWorker" in nav &&
+    typeof location !== "undefined" &&
+    (location.protocol === "https:" ||
+      location.hostname === "localhost" ||
+      location.hostname === "127.0.0.1");
+
+  if (canRegisterSW) {
+    window.addEventListener("load", () => {
+      nav.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
 
   // --- Otras protecciones móviles -----------------------------------------
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
